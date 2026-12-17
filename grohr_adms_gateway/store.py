@@ -83,6 +83,27 @@ class Store:
                 " delivered_at=CASE WHEN ? IN ('delivered','duplicate') THEN ? ELSE delivered_at END WHERE id=?",
                 (status, error, time.time() + delay, status, time.time(), pid))
 
+    def purge(self, retention_days: int, dead_retention_days: int) -> int:
+        """The spool is a queue, not an archive: drop finished rows. Pending/unmapped rows are never purged."""
+        now = time.time()
+        with self.lock:
+            a = self.conn.execute(
+                "DELETE FROM punches WHERE status IN ('delivered','duplicate','skipped_old')"
+                " AND COALESCE(delivered_at, received_at) < ?", (now - retention_days * 86400,)).rowcount
+            b = self.conn.execute(
+                "DELETE FROM punches WHERE status IN ('dead','suspect') AND received_at < ?",
+                (now - dead_retention_days * 86400,)).rowcount
+            if a + b:
+                self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return a + b
+
+    def close(self):
+        with self.lock:
+            try:
+                self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            finally:
+                self.conn.close()
+
     def stats(self) -> dict:
         with self.lock:
             counts = {r["status"]: r["n"] for r in self.conn.execute(

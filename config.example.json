@@ -1,13 +1,26 @@
 {
-  "db_path": "/home/frappe/grohr-adms-data/gateway.db",
-  "capture_path": "/home/frappe/grohr-adms-data/capture.jsonl",
+  "frappe_base_url": "https://app.grosuite.in",
+  "sink": "hub",
+  "hub_connector": "customer-site-1",
+  "forward_enabled": true,
   "site_tz": "Asia/Kolkata",
   "default_device_tz": "Asia/Kolkata",
-  "min_punch_time": "2026-12-04 00:00:00",
+  "min_punch_time": "2026-12-17 00:00:00",
   "trust_device_status": false,
-  "frappe_base_url": "https://app.grosuite.in",
-  "forward_enabled": false,
+  "listen_host": "0.0.0.0",
+  "listen_port": 8090,
+  "db_path": "gateway.db",
+  "log_path": "gateway.log",
+  "capture_path": null,
+  "secrets_file": "secrets.env",
+  "retention_days": 30,
+  "dead_retention_days": 90,
+  "kiosk_proxy": {
+    "enabled": true,
+    "upstream": "",
+    "allow_cidrs": ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+  },
   "devices": [
-    {"serial": "REPLACE_WITH_MB360_SERIAL", "name": "MB360 main gate"}
+    {"serial": "YOURSERIAL0001", "name": "MB360 main gate"}
   ]
 }

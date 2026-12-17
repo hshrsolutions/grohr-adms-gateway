@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from . import __version__
 from . import config as cfgmod
 from . import probe
 from .forwarder import DisplaySender, Forwarder, FrappeSender, HubSender
@@ -26,7 +27,8 @@ log = logging.getLogger("grohr_adms")
 SERIAL_OK = __import__("re").compile(r"^[A-Za-z0-9_-]{4,40}$")
 
 
-def create_app(config: cfgmod.Config | None = None, sender=None, start_forwarder: bool = True) -> FastAPI:
+def create_app(config: cfgmod.Config | None = None, sender=None, start_forwarder: bool = True,
+               kiosk_transport=None) -> FastAPI:
     cfg = config or cfgmod.load()
     store = Store(cfg.db_path)
     app = FastAPI(title="grohr-adms-gateway", docs_url=None, redoc_url=None)
@@ -40,7 +42,14 @@ def create_app(config: cfgmod.Config | None = None, sender=None, start_forwarder
     elif sender is None and cfg.forward_enabled and cfg.frappe_base_url:
         sender = FrappeSender(cfg.frappe_base_url, cfg.frappe_key, cfg.frappe_secret, site_header=cfg.frappe_site_header,
                               log_type_for=lambda r: cfg.status_map.get(r["raw_status"]) if cfg.trust_device_status else None)
-    fwd = Forwarder(store, sender) if sender else None
+    fwd = Forwarder(store, sender, retention=(cfg.retention_days, cfg.dead_retention_days)) if sender else None
+    started_at = time.time()
+    kiosk = None
+    if cfg.kiosk_proxy.enabled:
+        from .kiosk_proxy import KioskProxy
+
+        kiosk = KioskProxy(cfg, transport=kiosk_transport)
+    app.state.kiosk = kiosk
     app.state.forwarder = fwd
     if fwd and start_forwarder:
         @app.on_event("startup")
@@ -50,6 +59,16 @@ def create_app(config: cfgmod.Config | None = None, sender=None, start_forwarder
         @app.on_event("shutdown")
         def _stop():
             fwd.stop_event.set()
+            fwd.join(timeout=10)
+
+    @app.on_event("shutdown")
+    async def _close():
+        if kiosk:
+            await kiosk.aclose()
+        try:
+            store.close()
+        except Exception:  # noqa: BLE001
+            log.warning("spool close failed", exc_info=True)
 
     lags: dict[str, deque] = {}          # serial -> recent (arrival - device stamp) seconds, live punches only
     app.state.lags = lags
@@ -103,7 +122,19 @@ def create_app(config: cfgmod.Config | None = None, sender=None, start_forwarder
 
     @app.get("/healthz")
     def healthz():
-        return {"ok": True}
+        return {"ok": True, "version": __version__}
+
+    if kiosk:
+        @app.get("/")
+        def kiosk_root(request: Request):
+            return kiosk.root(request)
+
+        @app.api_route("/kiosk-lite", methods=["GET"])
+        @app.api_route("/kiosk-lite/", methods=["GET"])
+        @app.api_route("/api/method/{rest:path}", methods=["GET", "POST"])
+        @app.api_route("/assets/{rest:path}", methods=["GET"])
+        async def kiosk_pass(request: Request, rest: str = ""):
+            return await kiosk.handle(request, request.url.path)
 
     @app.get("/iclock/cdata")
     def cdata_get(request: Request, SN: str | None = None):
@@ -193,6 +224,13 @@ def create_app(config: cfgmod.Config | None = None, sender=None, start_forwarder
         out["forwarder"] = {"enabled": fwd is not None, "last_error": fwd.last_error if fwd else None,
                             "paused_s": max(0, (fwd.paused_until - time.time())) if fwd else 0}
         out["clock"] = clock_report()
+        out["forwarder"]["delivered_since_start"] = fwd.delivered_total if fwd else 0
+        out["forwarder"]["sink"] = cfg.sink if fwd else None
+        out["version"] = __version__
+        out["uptime_s"] = int(time.time() - started_at)
+        out["kiosk_proxy"] = ({"enabled": True, "upstream": kiosk.upstream, **kiosk.stats} if kiosk
+                              else {"enabled": False})
+        out["registered_devices"] = [d.serial for d in cfg.devices if d.enabled]
         return out
 
     return app

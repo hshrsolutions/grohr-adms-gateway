@@ -123,9 +123,14 @@ class Forwarder(threading.Thread):
     UNMAPPED_RETRY_S = 1800
     UNMAPPED_GIVE_UP_S = 14 * 86400
 
-    def __init__(self, store, sender: Sender, interval: float = 2.0):
+    PURGE_EVERY_S = 3600
+
+    def __init__(self, store, sender: Sender, interval: float = 2.0, retention: tuple[int, int] | None = None):
         super().__init__(daemon=True, name="forwarder")
         self.store, self.sender, self.interval = store, sender, interval
+        self.retention = retention           # (retention_days, dead_retention_days) or None = keep everything
+        self.next_purge = 0.0
+        self.delivered_total = 0
         self.stop_event = threading.Event()
         self.wake = threading.Event()        # set by the receiver after a punch is spooled: forward at once
         self.paused_until = 0.0
@@ -140,6 +145,7 @@ class Forwarder(threading.Thread):
             if outcome in ("delivered", "duplicate"):
                 self.store.mark(row["id"], outcome)
                 self.last_error = None
+                self.delivered_total += 1
             elif outcome == "unmapped":
                 if time.time() - row["received_at"] > self.UNMAPPED_GIVE_UP_S:
                     self.store.mark(row["id"], "dead", "unmapped for 14 days")
@@ -161,9 +167,18 @@ class Forwarder(threading.Thread):
             done += 1
         return done
 
+    def maybe_purge(self):
+        if not self.retention or time.time() < self.next_purge:
+            return
+        self.next_purge = time.time() + self.PURGE_EVERY_S
+        n = self.store.purge(*self.retention)
+        if n:
+            log.info("spool purge: %d finished rows removed", n)
+
     def run(self):
         while not self.stop_event.is_set():
             try:
+                self.maybe_purge()
                 if not self.process_once():
                     # Sleep until a new punch arrives (wake) or the interval passes (retries, backlog).
                     self.wake.wait(self.interval)

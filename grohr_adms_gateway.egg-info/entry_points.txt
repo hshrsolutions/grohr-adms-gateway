@@ -1,0 +1,2 @@
+[console_scripts]
+grohr-adms-gateway = grohr_adms_gateway.cli:main

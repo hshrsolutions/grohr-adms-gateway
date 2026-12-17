@@ -1,4 +1,12 @@
-bin/
 *.db
+*.db-*
 *.log
+*.spec.bak
 .env
+.pytest_cache/
+.venv/
+__pycache__/
+bin/
+build/
+dist/
+secrets.env
