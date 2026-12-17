@@ -1,0 +1,12 @@
+[project]
+name = "grohr-adms-gateway"
+version = "0.1.0"
+description = "Simple ADMS (eSSL MB360 / ZKTeco push) receiver that forwards punches to HRMS"
+requires-python = ">=3.10"
+dependencies = ["fastapi", "uvicorn[standard]", "httpx"]
+[project.optional-dependencies]
+dev = ["pytest"]
+[tool.setuptools]
+packages = ["grohr_adms_gateway"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]

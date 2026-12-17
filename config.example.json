@@ -1,0 +1,13 @@
+{
+  "db_path": "/home/frappe/grohr-adms-data/gateway.db",
+  "capture_path": "/home/frappe/grohr-adms-data/capture.jsonl",
+  "site_tz": "Asia/Kolkata",
+  "default_device_tz": "Asia/Kolkata",
+  "min_punch_time": "2026-12-04 00:00:00",
+  "trust_device_status": false,
+  "frappe_base_url": "https://app.grosuite.in",
+  "forward_enabled": false,
+  "devices": [
+    {"serial": "REPLACE_WITH_MB360_SERIAL", "name": "MB360 main gate"}
+  ]
+}
