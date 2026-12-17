@@ -248,6 +248,17 @@ def windows_lock_down(path: Path, service_read: bool = None):
     _run(["icacls", str(path), "/inheritance:r", *grants], quiet=True)
 
 
+def windows_lock_dir(path: Path, service_access: bool = None):
+    """Data folder: drop the inherited ProgramData ACL (Users can read it) — the spool holds PINs and punch times.
+    SYSTEM + Administrators full, the service account modify; inherited by every file created inside."""
+    if service_access is None:
+        service_access = _windows_service_exists()
+    grants = ["/grant:r", "*S-1-5-18:(OI)(CI)F", "/grant:r", "*S-1-5-32-544:(OI)(CI)F"]
+    if service_access:
+        grants += ["/grant:r", f"{WIN_ACCOUNT}:(OI)(CI)M"]
+    _run(["icacls", str(path), "/inheritance:r", *grants], quiet=True)
+
+
 def _windows_service_exists() -> bool:
     return _run(["sc.exe", "query", SERVICE], check=False, quiet=True).returncode == 0
 
@@ -292,7 +303,7 @@ def _windows(action, config_path, firewall):
           "kiosk page to old screens on this network."], check=False, quiet=True)
     _run(["sc.exe", "failure", SERVICE, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/60000"])
     data = config_path.parent
-    _run(["icacls", str(data), "/grant", f"{WIN_ACCOUNT}:(OI)(CI)M"], quiet=True)
+    windows_lock_dir(data, service_access=True)
     sec = data / "secrets.env"
     if sec.exists():
         windows_lock_down(sec, service_read=True)

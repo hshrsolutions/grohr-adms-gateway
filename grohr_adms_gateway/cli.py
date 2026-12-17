@@ -85,6 +85,12 @@ def cmd_init(args) -> int:
         print(f"{path} already exists (use --force to overwrite; secrets.env is kept unless you pass keys).")
         return 1
     folder.mkdir(parents=True, exist_ok=True)
+    if paths.is_windows():
+        from .service import windows_lock_dir
+
+        windows_lock_dir(folder)
+    else:
+        os.chmod(folder, 0o750)
     devices = []
     for d in args.device or []:
         serial, _, name = d.partition(":")

@@ -87,6 +87,10 @@ def main():
         out = subprocess.run([exe, "service", "install", "--config", str(cfg)], capture_output=True, text=True)
         print(out.stdout, out.stderr)
         check(out.returncode == 0, "service install")
+        if os.name == "nt":
+            acl = subprocess.run(["icacls", str(data)], capture_output=True, text=True).stdout
+            check("BUILTIN\\Users" not in acl and "Everyone" not in acl and "GroHRADMSGateway" in acl,
+                  "data folder: Users cannot read it, service account can write")
     else:
         proc = subprocess.Popen([exe, "run", "--config", str(cfg)], stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)

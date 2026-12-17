@@ -174,7 +174,8 @@ def test_probe_records_shape_without_biometric_values(tmp_path):
     raw = pp.read_text()
     for secret in ("SECRET", "Ravi", "Pw9zQx", "998877"):
         assert secret not in raw
-    assert stat.S_IMODE(os.stat(pp).st_mode) == 0o600
+    if os.name != "nt":                       # POSIX mode bits; Windows protects the folder ACL instead
+        assert stat.S_IMODE(os.stat(pp).st_mode) == 0o600
     lines = json.loads(raw)["lines"]
     assert [x["kind"] for x in lines] == ["USER", "FP", "FACE", "BIODATA"]
     assert lines[1]["fields"]["FID"] == "6" and lines[1]["fields"]["TMP"].startswith("<len 24 ")
