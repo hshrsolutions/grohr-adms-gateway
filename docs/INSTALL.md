@@ -13,7 +13,7 @@ One small always-on computer on the customer's network runs the gateway. It:
 | Windows 10 / 11 / Server 2016+ (64-bit) | `grohr-adms-gateway-<ver>-windows-x64.zip` | Windows service, virtual account `NT SERVICE\GroHRADMSGateway` |
 | Linux x86-64 (Ubuntu 20.04+, Debian 11+, RHEL 9+) | `…-linux-x64.tar.gz` | systemd unit `grohr-adms-gateway`, user `grohr-adms` |
 | Linux ARM64 (Raspberry Pi 4/5 with 64-bit OS, ARM mini-PCs) | `…-linux-arm64.tar.gz` | systemd, as above |
-| macOS 13+ (Apple silicon / Intel) | `…-macos-arm64.tar.gz` / `…-macos-x64.tar.gz` | launchd daemon `in.grosuite.adms-gateway` |
+| macOS (Apple silicon / Intel; built and service-tested on macOS 15) | `…-macos-arm64.tar.gz` / `…-macos-x64.tar.gz` | launchd daemon `in.grosuite.adms-gateway` |
 | Docker (amd64 / arm64) | `ghcr.io/hshrsolutions/grohr-adms-gateway:<ver>` | container user 10001 |
 
 Minimum: 1 CPU core, 512 MB RAM, 1 GB free disk, a **fixed LAN IP** (or DHCP reservation), correct clock (NTP).
